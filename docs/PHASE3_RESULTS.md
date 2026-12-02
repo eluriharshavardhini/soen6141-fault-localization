@@ -130,7 +130,7 @@ Computed from the same saved outputs, with no new model calls (`results/analysis
 
 **Benchmark validity: 100%.** All 63 instances were re-verified independently: each witness
 test fails on the buggy version and passes on the fixed version (`logs/verify_all.log`,
-"63/63 instances verified"). Of all reproduction attempts, 220 of 263 (83.7%) produced a
+"63/63 instances verified"). Of all reproduction attempts, 220 of 262 (84.0%) produced a
 valid fail-to-pass bug, and the rest were dropped by the pre-registered rules R1–R6.
 
 These are the honest maxima. We did not tune prompts or select bugs to raise any score.

@@ -22,7 +22,7 @@ Selection rules were committed (`protocol/SCREENING_PROTOCOL.md`, commit `e96f5a
 | Dropped by static rules M3–M6 (not a fix 3,990; no test 203; non-Python 7; >40 lines 90; >3 files 134; no function oracle 274) | 4,698 |
 | Static candidates | 706 |
 | Not attempted (pre-registered cap: 60 oldest per repo) | 443 |
-| Reproduction attempted | 263 |
+| Reproduction attempted | 262 |
 | Dropped by R1–R6 (collection/feature-only or hang 13, env 2, no fail-to-pass 16, no runnable test 12) | 43 |
 | Validated | 220 |
 | Not sampled (cap 10 per repo, seed 6141) | 157 |
@@ -40,7 +40,7 @@ Base image: `python:3.12-slim` pinned by digest. Dependencies are resolved with 
 Two open-weight families in the 7–70B class: **Llama-3.3-70B-Instruct** (Meta) and **Qwen2.5-Coder-32B-Instruct** (Alibaba). Access goes through a hosted inference API (OpenRouter or Together AI), with the exact model revision and provider recorded. A university GPU running vLLM or Ollama is the fallback. Temperature is 0 for single-shot configurations, every run is logged (calls, tokens, wall-clock, attempts), and responses are cached by prompt hash.
 
 ## 9. Feasibility
-The benchmark is already built and validated (63 instances; full reproduction of all 263 attempts takes about 90 min on a 4-core machine). The vanilla prompt (failing test, failure output and repository file tree) is about 4–8k tokens. 63 instances × 2 models × 3 runs ≈ 2.3M tokens. Three techniques with ablations, at about 5× vanilla each, bring the total to about 25–35M tokens, **≈ $20–35** at current hosted prices for 32B/70B models. If vanilla Top-1 falls outside 10–80%, we adjust the framing as the assignment requires. For example, if it is below 10%, we restrict candidates to modules named in the traceback, and if it is above 80%, we withhold the test name. Planned techniques: (A) stack-trace priors + BM25 function retrieval, (B) iterative refinement with test-execution feedback under a fixed attempt budget, (C) self-consistency voting, compared against the non-LLM spectrum-based Ochiai selector. All techniques get identical attempt and context caps.
+The benchmark is already built and validated (63 instances; full reproduction of all 262 attempts takes about 90 min on a 4-core machine). The vanilla prompt (failing test, failure output and repository file tree) is about 4–8k tokens. 63 instances × 2 models × 3 runs ≈ 2.3M tokens. Three techniques with ablations, at about 5× vanilla each, bring the total to about 25–35M tokens, **≈ $20–35** at current hosted prices for 32B/70B models. If vanilla Top-1 falls outside 10–80%, we adjust the framing as the assignment requires. For example, if it is below 10%, we restrict candidates to modules named in the traceback, and if it is above 80%, we withhold the test name. Planned techniques: (A) stack-trace priors + BM25 function retrieval, (B) iterative refinement with test-execution feedback under a fixed attempt budget, (C) self-consistency voting, compared against the non-LLM spectrum-based Ochiai selector. All techniques get identical attempt and context caps.
 
 **Risks:** sqlglot's validated pool is the largest (49), while click has only 5. The per-repository cap limits dominance, and results will be reported per repository. Oracle multiplicity (up to 7 functions) makes "any-match" lenient, so we will also report results on the 48 single-function instances.
 
