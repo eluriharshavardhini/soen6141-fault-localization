@@ -100,7 +100,7 @@ python scripts/analyze.py                                           # -> results
 ## Final report and archived artifact
 
 * Report: [`paper/main.pdf`](paper/main.pdf), IEEE double-column, LaTeX source in [`paper/`](paper/).
-* Archived artifact: Zenodo, DOI `10.5281/zenodo.XXXXXXX` (to be filled in after upload). Zenodo metadata
+* Archived artifact: Zenodo, DOI `10.5281/zenodo.25013754` (to be filled in after upload). Zenodo metadata
   is in [`.zenodo.json`](.zenodo.json), citation info in [`CITATION.cff`](CITATION.cff).
 * Regenerate every number in the report without an API key: `python scripts/score.py && python scripts/analyze.py` (`analyze.py` needs the upstream repositories cloned into `repos/`, see "Rebuild the benchmark from scratch").
 

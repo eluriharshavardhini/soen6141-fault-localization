@@ -11,4 +11,4 @@ authors:
 repository-code: "https://github.com/eluriharshavardhini/soen6141-fault-localization"
 license: CC-BY-4.0
 keywords: [fault localization, large language models, benchmark, data contamination]
-# doi: 10.5281/zenodo.XXXXXXX   # fill in after the Zenodo upload
+doi: 10.5281/zenodo.25013754
