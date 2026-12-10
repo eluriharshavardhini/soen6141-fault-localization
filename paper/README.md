@@ -21,7 +21,7 @@ The first-page footnote and the Data Availability section read the DOI from one 
 `main.tex`:
 
 ```latex
-\newcommand{\zenodoDOI}{10.5281/zenodo.25013754}
+\newcommand{\zenodoDOI}{10.5281/zenodo.25028246}
 ```
 
 Replace `XXXXXXX` with the number Zenodo gives you (use **Reserve DOI** on the upload form to get it
