@@ -1,0 +1,513 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+% =====================================================================
+%  EDIT HERE after reserving the Zenodo DOI (see paper/README.md).
+%  The first-page footnote is built from these two lines.
+\newcommand{\zenodoDOI}{10.5281/zenodo.25028246}
+\newcommand{\zenodoURL}{https://doi.org/\zenodoDOI}
+% =====================================================================
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do_\do.}
+
+\newcommand{\tool}{FL-Fresh}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+\title{\tool{}: A Post-Cut-off, Execution-Verified Benchmark for LLM Fault Localization in Python, and What Actually Beats the Baseline}
+
+\author{\IEEEauthorblockN{Harshavardhini Eluri}
+\IEEEauthorblockA{Department of Computer Science and Software Engineering\\
+Concordia University, Montr\'eal, Canada\\
+SOEN 6141, Fall 2026}
+\thanks{Artifact (code, benchmark, cached model outputs, results): \url{\zenodoURL}.
+Development repository: \url{https://github.com/eluriharshavardhini/soen6141-fault-localization}.}
+}
+
+\maketitle
+
+\begin{abstract}
+Large language models (LLMs) are increasingly used to localize faults, but most
+fault-localization (FL) benchmarks predate the models' training data, so a high score may
+reflect memorization rather than skill. We present \tool{}, a benchmark of 63 real
+Python bugs from 7 actively maintained projects, all fixed between June 2025 and October
+2026. Each instance is selected by rules committed before any mining and is validated by
+execution: in a digest-pinned Docker image with dependencies resolved as of the fix date, the
+developer's test fails on the buggy version and passes on the fixed version, twice. The oracle is
+the set of functions the developer changed. Three contamination checks find no commit overlap with
+BugsInPy, no verbatim recall of fixes, and a modest, non-significant advantage on older bugs from
+the same projects. A baseline that shows two open-weight models (Qwen3.8-27B and gpt-oss-20b)
+only the failing test and its output reaches 31.7\% and 23.8\% function-level Top-1. Under a
+fixed budget of at most three calls per bug, three techniques that retrieve candidate functions and
+show their code raise Top-1 to 54.0\% and 47.6\% (paired McNemar, Holm-adjusted $p \le 0.006$).
+An ablation that spends the same three calls without code gains only 1.6--3.2 points, so the
+improvement comes from context, not from more sampling. For the best technique, most remaining
+errors are retrieval misses. The full study cost US\$2.20, and every number can be regenerated from cached responses
+without an API key.
+\end{abstract}
+
+\begin{IEEEkeywords}
+fault localization, large language models, benchmark, data contamination, software debugging
+\end{IEEEkeywords}
+
+% ---------------------------------------------------------------------
+\section{Introduction}
+
+When a test fails, a developer must find where in the code the fault lies. This step, fault
+localization (FL), precedes repair and triage and is a long-studied problem~\cite{wong2016survey}.
+Spectrum-based techniques such as Tarantula~\cite{jones2005tarantula} and
+Ochiai~\cite{abreu2007ochiai} rank program elements by how often they are executed by failing
+versus passing tests. Recently, LLMs have been applied to the same task, either directly from the
+failure~\cite{kang2024autofl,yang2024llmao} or inside agents that navigate the
+repository~\cite{qin2024agentfl,xia2024agentless}.
+
+These studies mostly evaluate on Defects4J~\cite{just2014defects4j},
+BugsInPy~\cite{widyasari2020bugsinpy} or SWE-bench~\cite{jimenez2024swebench}. All three have been
+public for years, and their bugs, fixes and discussions are mirrored widely on the web. An LLM may
+therefore have seen the answer during training. This \emph{data contamination} inflates scores and
+makes it hard to tell what a technique contributes~\cite{sainz2023trouble,riddell2024contamination}.
+Fresh, time-stamped benchmarks are the standard remedy in code generation~\cite{jain2025livecodebench},
+but we are not aware of one built for FL with execution-validated, function-level oracles.
+
+This project follows the course template ``Build a benchmark, then beat the baseline'' in three
+phases: (1) build a post-cut-off FL benchmark and argue that it is uncontaminated, (2) measure
+two open-weight model families with a simple baseline and test for contamination empirically, and
+(3) design techniques that beat the baseline under an equal budget, with significance tests,
+an ablation and a failure analysis. We make four contributions:
+\begin{itemize}
+\item \textbf{\tool{}}, 63 Python bugs from 7 repositories fixed between 2025-06-05 and
+  2026-10-25, selected by pre-registered rules from 5{,}404 screened commits and each verified
+  fail-to-pass in a pinned container (Section~\ref{sec:benchmark}).
+\item \textbf{Three contamination checks}: identity overlap, an old-versus-new comparison on the same
+  projects, and a fix-recall probe (Section~\ref{sec:contam}).
+\item \textbf{A controlled comparison} of a baseline, three techniques, a no-context ablation
+  and a non-LLM reference on two models, with paired tests and confidence intervals
+  (Sections~\ref{sec:methods}--\ref{sec:results}).
+\item \textbf{A reproducible artifact}: one-command verification of every bug, and cached model
+  responses that regenerate every table at no cost.
+\end{itemize}
+
+% ---------------------------------------------------------------------
+\section{Background and Related Work}\label{sec:related}
+
+\textbf{Fault localization.} Classical FL ranks statements or methods by suspiciousness computed
+from coverage spectra~\cite{jones2005tarantula,abreu2007ochiai}, mutation, or information
+retrieval between bug reports and code~\cite{wong2016survey}. Evaluation uses Top-$k$ accuracy
+(is a faulty element among the first $k$?) and rank-based measures such as mean reciprocal rank
+(MRR), with the developer fix as the oracle~\cite{just2014defects4j}.
+
+\textbf{LLM-based FL.} AutoFL lets an LLM call repository-navigation functions and explain its
+choice~\cite{kang2024autofl}. LLMAO trains adapters on a code LLM to rank lines without
+tests~\cite{yang2024llmao}. AgentFL scales LLM FL to project-level context with a multi-agent
+workflow~\cite{qin2024agentfl}, and Agentless shows that a fixed hierarchical localization
+pipeline (file, then class/function, then lines) is competitive with
+agents~\cite{xia2024agentless}. These studies evaluate mainly on benchmarks that were public before the models
+they test were trained.
+
+\textbf{Contamination.} Sainz et al.\ argue that contamination must be measured per
+benchmark~\cite{sainz2023trouble}, and Riddell et al.\ show that overlap between training data and
+code benchmarks is common and raises scores~\cite{riddell2024contamination}. LiveCodeBench avoids
+the problem by collecting problems released after a model's cut-off~\cite{jain2025livecodebench}.
+\tool{} applies the same idea to FL, and adds executable validation of every bug.
+
+% ---------------------------------------------------------------------
+\section{The \tool{} Benchmark}\label{sec:benchmark}
+
+\subsection{Task and oracle}
+\textbf{Input.} The fail-to-pass test identifiers, their pytest output on the buggy version
+(assertion and traceback), and the buggy source tree. The fix message and the fixed code are labels
+and are never shown to a model.
+\textbf{Output.} A ranked list of up to five functions (\code{module::Class.method}) and up to five
+files.
+\textbf{Oracle.} The files, functions and lines changed by the developer fix, located in the buggy
+version. Deleted or modified lines count; for a pure insertion we take the line before the insertion
+point, and the function is the innermost enclosing \code{def}. A prediction is correct if it matches
+\emph{any} oracle element, as in Defects4J practice. 48 of the 63 instances have exactly one oracle
+function (maximum 7), and 58 touch a single file. Median source churn is 9 lines.
+\textbf{Metrics.} The primary metric is function-level Top-1. We also report Top-3, Top-5, MRR, and
+file-level Top-$k$. An empty or unparseable answer is a miss.
+
+\subsection{Source and recency window}
+We mined squash-merged bug-fix commits on the default branches of 9 pure-Python, pytest-based
+projects: sqlglot, black, astroid, scrapy, tomlkit, marshmallow, click, rich and tqdm. Three of them
+(black, scrapy, tqdm) are also in BugsInPy, which enables a same-project contamination comparison.
+The window is 2025-06-01 to 2026-10-31. Kept instances span 2025-06-05 to 2026-10-25, and 46 of 63
+are from 2026. Every instance stores its date, so results can be re-cut against any model's
+cut-off.
+
+\subsection{Pre-registered selection}
+The selection rules were committed as the \emph{first} commit of the repository, before any
+mining. Later changes are dated amendments that fixed the harness; no rule was loosened after
+outcomes were seen. Static rules M1--M6 require a commit in the window on the default branch (M1,
+M2), a fix-intent subject (M3), a changed test file (M4), 1--3 changed source files and at most 40
+changed source lines (M5), and at least one changed line inside a function (M6). Dynamic rules
+R1--R6 build a pinned environment (R1), overlay the fix's test files on the buggy tree (R2), require
+at least one test that fails on the buggy tree and passes on the fixed tree (R3) for a genuine
+assertion or error rather than a collection error (R4), with the same outcome on two repeated runs
+(R5), and drop a bug if more than half of the other tests in the run files fail on the buggy tree, which signals a broken test transplant (R6, as amended). To keep one project from dominating, at most the 60
+oldest candidates per repository were attempted and at most 10 validated bugs per repository were
+kept, sampled with a fixed seed. Table~\ref{tab:funnel} shows the funnel; every screened commit
+and the rule that dropped it is in the artifact.
+
+\begin{table}[t]
+\caption{Screening funnel over the 9 repositories.}\label{tab:funnel}
+\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+Stage & Commits \\
+\midrule
+Screened in window & 5{,}404 \\
+\quad not a fix (M3) & $-$3{,}990 \\
+\quad no test change (M4) & $-$203 \\
+\quad non-Python, $>$40 lines or $>$3 files (M5) & $-$231 \\
+\quad no function-level oracle (M6) & $-$274 \\
+Static candidates & 706 \\
+\quad not attempted (cap: 60 oldest per repo) & $-$444 \\
+Reproduction attempted & 262 \\
+\quad collection error or hang (R4) & $-$13 \\
+\quad environment failure (R1) & $-$1 \\
+\quad no fail-to-pass test (R3) & $-$16 \\
+\quad no runnable test (R2/R3) & $-$12 \\
+Validated (yield 84.0\%) & 220 \\
+\quad not sampled (cap: 10 per repo, seed 6141) & $-$157 \\
+\textbf{Kept} & \textbf{63} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Distribution.} black 10, astroid 10, sqlglot 10, tomlkit 10, scrapy 10, marshmallow 8, click
+5. The 63 instances carry 118 fail-to-pass tests (median 1 per bug). rich and tqdm produced no
+candidate in the window; we report this rather than drop them silently.
+
+\subsection{Reproducibility}
+Every instance runs in \code{python:3.12-slim} pinned by digest. Dependencies are resolved with
+\code{uv --exclude-newer} set to the fix date plus one day, so each bug gets the library versions
+that existed when it was fixed, and the exact \code{pip freeze} is stored per instance. The command
+\code{python scripts/verify.py <id>} (or \code{--all}) clones upstream, builds both trees in a fresh
+container and prints ``FAILS on buggy, PASSES on fixed'' for each witness test. An independent
+re-run verified all 63 instances. A benchmark card in the style of datasheets for
+datasets~\cite{gebru2021datasheets} documents scope, licenses and limitations. The benchmark stores
+commit ids, test ids, oracle locations and pytest output; upstream source is fetched at evaluation
+time and is not redistributed.
+
+% ---------------------------------------------------------------------
+\section{Models and Contamination Checks}\label{sec:contam}
+
+\subsection{Models and access}
+We use two open-weight families: \textbf{Qwen3.8-27B}, a 27B dense model of the
+Qwen3.8 series~\cite{qwen2026qwen38}, and \textbf{gpt-oss-20b}, a 21B mixture-of-experts model from
+OpenAI~\cite{openai2025gptoss}. The proposal named Llama-3.3-70B and Qwen2.5-Coder-32B, but Llama
+chat models were no longer served by our free provider and the budget was a US\$5 prepaid credit;
+the change is documented as a dated amendment to the proposal. gpt-oss-20b runs on Groq; Qwen3.8-27B runs on
+OpenRouter pinned to a single host. An early Qwen run that mixed hosts was discarded and re-run for
+consistency (it is archived; its Top-1 was similar, 34.9\%). Decoding uses temperature 0, low
+reasoning effort with hidden reasoning, a JSON answer, and at most 1{,}500 output tokens. Every
+request and response is cached by hash and every call is logged with tokens, host and cost.
+
+\textbf{Cut-offs.} gpt-oss-20b's stated knowledge cut-off is June 2024, so all 63 bugs postdate it
+by at least 340 days. Qwen3.8-27B was released on 2026-08-14 and publishes no cut-off; only the 15
+bugs fixed after its release are guaranteed unseen, and we report that subset separately.
+
+\subsection{C1: identity overlap}
+None of the buggy or fixed commits of our 63 instances appears among BugsInPy's 783 commit ids, and none of our
+repositories is a SWE-bench repository.
+
+\subsection{C2: old versus new bugs from the same projects}
+We run the same baseline pipeline on 62 BugsInPy bugs (black 23, scrapy 39) and on the 20 \tool{}
+bugs from the same two projects, so the project is held constant. Because 2018--2020 environments
+cannot be re-executed faithfully, both sets receive the test's \emph{source code} instead of runtime
+output. Table~\ref{tab:c2c3} (top) shows that both models score higher on the old bugs, by 12 and 19
+points. This is what memorization predicts, but with 20 new bugs neither gap is significant (Fisher
+exact $p=0.42$ and $0.10$), and old and new bugs may differ in difficulty. We read it as
+\emph{consistent with} contamination of the older benchmark, not as proof.
+
+\subsection{C3: fix-recall probe}
+The model sees only the buggy function, the project and the file name, is told the function had a
+bug that was later fixed, and is asked to write the fixed version. We compare the answer with the
+real fix after normalizing formatting. Table~\ref{tab:c2c3} (bottom) shows that neither model
+reproduces fixes verbatim: one of 42 old fixes for each model, and recall is not higher on old bugs.
+The few exact hits on new bugs are small fixes derivable from the code. Together, C1--C3 find no
+evidence that \tool{} answers are memorized.
+
+\begin{table}[t]
+\caption{Contamination checks C2 and C3.}\label{tab:c2c3}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\multicolumn{5}{@{}l}{\emph{C2: function Top-1, same projects (black, scrapy)}} \\
+Model & & Old ($n$=62) & New ($n$=20) & Fisher $p$ \\
+\midrule
+Qwen3.8-27B & & 37.1\% & 25.0\% & 0.42 \\
+gpt-oss-20b & & 24.2\% & 5.0\% & 0.10 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{C3: rewrite of the buggy function}} \\
+Model & Set & $n$ & Exact fix & Closer to fix \\
+\midrule
+Qwen3.8-27B & old & 42 & 2.4\% & 14.3\% \\
+            & new & 44 & 9.1\% & 25.0\% \\
+gpt-oss-20b & old & 42 & 2.4\% & 11.9\% \\
+            & new & 44 & 4.5\% & 13.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Baseline and Techniques}\label{sec:methods}
+
+\subsection{Baseline (vanilla)}
+The baseline prompt contains the failing test ids, their pytest output (head and tail, at most
+4{,}000 characters) and the list of source files with their module names, but \emph{no source
+code}. The model returns up to five functions and five files, ranked. One call per bug.
+
+\subsection{Equal budget}
+All techniques use the same model, host and decoding settings as the baseline and the same caps:
+at most 3 calls per bug, at most 1{,}500 output tokens per call, failure output capped at 3{,}500
+characters, test code at 1{,}500, each function body at 1{,}400, and at most 30 candidate names.
+They see only what the baseline may see plus the buggy source and the test code added by the fix,
+never the oracle, fix message or fixed code.
+
+\subsection{Shared candidate retrieval (no model)}
+Every function in the buggy tree is indexed. Functions on the stack trace come first, deepest frame
+first. The rest are ranked by BM25~\cite{robertson2009bm25} similarity to the failure output and the
+test code. An oracle function is among the top 30 candidates for 44/63 bugs and among the top 4 for
+29/63. Taken alone, the retriever's ranking is our non-LLM reference (\emph{trace+BM25}).
+
+\subsection{Techniques}
+\textbf{T1, retrieved context (1 call).} The baseline question plus the test code, the 30 candidates
+with signatures, and the source of the top 4.
+\textbf{T2, inspect-then-rank (2 calls).} The model first sees the candidate list and chooses up to
+5 functions to read; it then sees their source and ranks. The model, not the retriever, decides
+which code to read.
+\textbf{T3, self-consistency vote (3 calls).} The T1 prompt is sampled three times at temperature
+0.7 and the ranked lists are merged by Borda count (5 points for rank 1, 4 for rank 2, \ldots),
+following self-consistency~\cite{wang2023selfconsistency}.
+\textbf{Ablation (3 calls).} The same three-sample vote over the \emph{baseline} prompt, with no code.
+It separates ``more calls'' from ``more context''.
+
+\subsection{Statistics}
+Each technique is compared with the same model's baseline on the same 63 bugs. For Top-1 we use the
+exact McNemar test on discordant pairs~\cite{mcnemar1947} with Holm correction across the four
+comparisons per model~\cite{holm1979}. For MRR we report the paired difference with a 95\%
+bootstrap confidence interval (10{,}000 resamples)~\cite{efron1993bootstrap}.
+
+% ---------------------------------------------------------------------
+\section{Results}\label{sec:results}
+
+\begin{table*}[t]
+\caption{Function-level results on the 63 \tool{} bugs. Calls and tokens are per bug. ``Post-release'' is Top-1 on the
+bugs fixed after the model's release or cut-off ($n$=15 for Qwen, all 63 for gpt-oss). Wins/losses are Top-1 discordant pairs
+against the same model's baseline.}\label{tab:main}
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrrrrrrrrr@{}}
+\toprule
+Model & Method & Calls & Top-1 & Top-3 & Top-5 & MRR & File Top-1 & Post-release & Tokens & W/L & Holm $p$ \\
+\midrule
+\multirow{5}{*}{Qwen3.8-27B}
+ & Baseline & 1 & 31.7\% & 42.9\% & 44.4\% & 0.369 & 71.4\% & 26.7\% & 2{,}982 & -- & -- \\
+ & Ablation: baseline + vote & 3 & 34.9\% & 47.6\% & 47.6\% & 0.410 & 73.0\% & 33.3\% & 8{,}898 & 4/2 & 0.69 \\
+ & T1 retrieved context & 1 & 47.6\% & 55.6\% & 55.6\% & 0.516 & 65.1\% & 46.7\% & 3{,}986 & 15/5 & 0.083 \\
+ & T2 inspect-then-rank & 2 & 50.8\% & 58.7\% & 61.9\% & 0.549 & 63.5\% & 40.0\% & 5{,}956 & 16/4 & \textbf{0.035} \\
+ & T3 self-consistency vote & 3 & \textbf{54.0\%} & \textbf{63.5\%} & \textbf{66.7\%} & \textbf{0.590} & 71.4\% & \textbf{53.3\%} & 11{,}976 & 16/2 & \textbf{0.005} \\
+\midrule
+\multirow{5}{*}{gpt-oss-20b}
+ & Baseline & 1 & 23.8\% & 27.0\% & 28.6\% & 0.255 & 54.0\% & 23.8\% & 2{,}113 & -- & -- \\
+ & Ablation: baseline + vote & 3 & 25.4\% & 33.3\% & 36.5\% & 0.296 & 60.3\% & 25.4\% & 6{,}409 & 3/2 & 1.00 \\
+ & T1 retrieved context & 1 & 39.7\% & 57.1\% & 61.9\% & 0.485 & 61.9\% & 39.7\% & 2{,}989 & 15/5 & 0.083 \\
+ & T2 inspect-then-rank & 2 & 42.9\% & 50.8\% & 55.6\% & 0.479 & 42.9\% & 42.9\% & 3{,}194 & 14/2 & \textbf{0.013} \\
+ & T3 self-consistency vote & 3 & \textbf{47.6\%} & \textbf{65.1\%} & \textbf{69.8\%} & \textbf{0.559} & 61.9\% & \textbf{47.6\%} & 8{,}878 & 18/3 & \textbf{0.006} \\
+\midrule
+(none) & Trace + BM25 & 0 & 15.9\% & 42.9\% & 50.8\% & 0.298 & 42.9\% & n/a & 0 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{RQ1: How well does the baseline localize fresh bugs?}
+The baseline reaches 31.7\% (Qwen) and 23.8\% (gpt-oss) function Top-1, inside the 10--80\% range
+we pre-registered as a sensible difficulty, so the framing stayed as planned (Table~\ref{tab:main}).
+Models often find the right \emph{file} (71.4\% and 54.0\% file Top-1) but name the exact function
+in only a quarter to a third of bugs: without code, they must guess function names from the
+traceback and module list. On the 48 single-function bugs, Top-1 is 29.2\% and 25.0\%. On the 15
+bugs that Qwen cannot have seen, its Top-1 is 26.7\%, close to the full-set value.
+
+\subsection{RQ2: Do the techniques beat the baseline under an equal budget?}
+Yes, for both models (Table~\ref{tab:main}, Fig.~\ref{fig:top1}). All three techniques raise
+function Top-1 by 16 to 24 points. T3 is best: 54.0\% for Qwen (16 wins, 2 losses, Holm $p=0.005$)
+and 47.6\% for gpt-oss (18/3, $p=0.006$). T2 is also significant after correction; T1 is
+significant before correction ($p=0.041$) but not after ($p=0.083$). All six MRR gains have
+bootstrap intervals that exclude zero, for example $+0.22$ [$+0.11$, $+0.34$] for Qwen T3 and
+$+0.30$ [$+0.18$, $+0.42$] for gpt-oss T3. Top-5 rises to about two in three bugs.
+Differences \emph{among} techniques are not significant (T3 vs.\ T1: 6/2, $p=0.29$ for Qwen; 5/0,
+$p=0.06$ for gpt-oss; T2 vs.\ T1: $p\approx0.8$ for both).
+
+The ordering survives the contamination control: on Qwen's 15 post-release bugs, Top-1 is 26.7\%
+(baseline), 46.7\% (T1), 40.0\% (T2) and 53.3\% (T3). For gpt-oss, all 63 bugs are post-cut-off.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/top1.pdf}
+\caption{Function-level Top-1 on 63 bugs. The ablation spends the same three calls as T3 without
+showing code. The dashed line is the retriever alone.}\label{fig:top1}
+\end{figure}
+
+\subsection{RQ3: Where does the gain come from?}
+\textbf{Context, not more calls.} The ablation uses exactly T3's three calls and Borda vote, but on
+the baseline prompt. It adds only 3.2 (Qwen) and 1.6 (gpt-oss) points, not significant (Holm $p=0.69$
+and $1.00$). T1, a \emph{single} call with retrieved code, gains 15.9 points for both models. Voting
+adds a smaller, non-significant increment on top of context.
+
+\textbf{The model adds value over retrieval.} The retriever's own first guess is right for 15.9\%
+of bugs. Given the same candidates, the models reach 40--54\%. Interestingly, trace+BM25 has a
+higher Top-5 (50.8\%) than either baseline, which shows how much the baseline loses by never seeing
+code.
+
+\textbf{Token cost.} Budget equality is a cap, not equal spending: T1 uses about 3--4k tokens per bug
+and T3 about 9--12k. Per correct answer, T1 is the most efficient for Qwen, and T1 and T2 are about equal for gpt-oss (about 7.5k tokens each); T3 buys about 6--8 more points of
+Top-1 for three times the tokens.
+
+\subsection{RQ4: Why do the techniques still fail?}
+Table~\ref{tab:fail} classifies every Top-1 miss. For the LLM techniques, between 15 and 18 misses
+are \emph{retrieval misses}: no oracle function is among the 30 candidates, so the model would have
+to find it unaided. This is the ceiling for every technique, and the clearest direction for future
+work, for example coverage-based spectrum retrieval~\cite{abreu2007ochiai}.
+
+\begin{table}[t]
+\caption{Top-1 misses by cause. \emph{Retr.}: no oracle function among the 30 candidates;
+\emph{Rank}: present but not ranked first.}\label{tab:fail}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Model & Method & Miss & None & Wrong file & Right file & Retr. & Rank \\
+\midrule
+Qwen & Baseline & 43 & 2 & 17 & 24 & 18 & 25 \\
+ & T1 & 33 & 16 & 6 & 11 & 18 & 15 \\
+ & T2 & 31 & 15 & 7 & 9 & 15 & 16 \\
+ & T3 & 29 & 7 & 11 & 11 & 18 & 11 \\
+\midrule
+gpt-oss & Baseline & 48 & 2 & 27 & 19 & 18 & 30 \\
+ & T1 & 38 & 0 & 23 & 15 & 18 & 20 \\
+ & T2 & 36 & 0 & 27 & 9 & 18 & 18 \\
+ & T3 & 33 & 0 & 22 & 11 & 18 & 15 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Reasoning budget.} Qwen is a reasoning model. Once code is in the prompt, it exhausted the
+1{,}500-token limit on hidden reasoning and returned no answer on 16/63 bugs in T1 and 15/63 in T2.
+Voting reduced this to 7/63, because at least one of three samples usually finishes; this explains
+part of T3's gain for Qwen. gpt-oss never ran out of tokens.
+
+\textbf{Per project.} black is hardest: no configuration solves more than 2 of its 10 bugs. In 7 of
+them, the failing test compares formatted output with an expected file, so the stack trace stops in
+test helpers or black's top-level parsing code and never reaches the function that was fixed,
+leaving neither retriever nor model a lead. The largest single gain is on scrapy for gpt-oss
+(T3: 8/10, up from 2/10); for Qwen, click and sqlglot gain most (T3: 3/5 and 5/10, up from 0/5
+and 2/10). Table~\ref{tab:repo} gives the breakdown.
+
+\begin{table}[t]
+\caption{Function Top-1 per repository (bugs solved).}\label{tab:repo}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Model & Method & ast. & black & click & marsh. & scrapy & sqlglot & toml. \\
+ & & /10 & /10 & /5 & /8 & /10 & /10 & /10 \\
+\midrule
+Qwen & Base & 4 & 0 & 0 & 4 & 5 & 2 & 5 \\
+ & T3 & 6 & 2 & 3 & 6 & 7 & 5 & 5 \\
+gpt-oss & Base & 3 & 0 & 0 & 6 & 2 & 1 & 3 \\
+ & T3 & 6 & 1 & 3 & 4 & 8 & 2 & 6 \\
+--- & BM25 & 5 & 0 & 1 & 0 & 4 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cost}
+The whole project used about 1{,}900 model calls and 5.2M tokens and cost US\$2.20 of the US\$5
+credit (Phase 2: \$1.00, including the discarded mixed-host run; Phase 3: \$1.20). Groq free-tier
+calls cost nothing. A hard stop at US\$4.50 in the client was never reached.
+
+% ---------------------------------------------------------------------
+\section{Discussion}\label{sec:discussion}
+
+\textbf{Implications for practitioners.} An open-weight 20--27B model can serve as a ranking aid:
+with retrieved code and voting, the faulty function is in the top five in about two of three bugs,
+at a fraction of a cent per bug. It should not be trusted alone, since about half the first guesses
+are still wrong. The single most useful change is to \emph{show the model the likely code};
+spending more calls on the same information barely helps.
+
+\textbf{Implications for researchers.} The old-versus-new gap in C2, although not significant,
+points in the direction contamination predicts, and agrees with concerns raised for code
+generation~\cite{riddell2024contamination}. FL results on long-public benchmarks should be paired
+with a post-cut-off set. Because \tool{} stores dates and a re-verifiable environment for each bug,
+it can be extended with newer bugs as new models appear.
+
+\subsection{Threats to validity}
+\textbf{Internal.} The oracle is the developer's fix, which may treat a symptom rather than the
+root cause, or one of several valid locations; function-level scoring softens this. Any-match
+scoring makes the 15 multi-function bugs easier; we report the single-function subset. T1 and T2
+are single runs at temperature 0, and T3 and the ablation use fixed seeds; hosted providers may
+change quantization over time, but every response is cached, so the published numbers are exactly
+reproducible.
+
+\textbf{Construct.} Budget equality is enforced as identical caps, not identical spending. The
+ablation addresses the main alternative explanation (more calls). Empty answers count as misses,
+which penalizes Qwen's reasoning overruns; we report them separately.
+
+\textbf{Contamination.} Qwen3.8's cut-off is unknown, so only 15 bugs are guaranteed unseen for it.
+Recency is not proof of non-exposure; C2 has low power ($n=20$ new bugs) and old and new bugs may
+differ in difficulty.
+
+\textbf{External.} The benchmark is small (63 bugs, 7 repositories), Python-only, and limited to
+libraries and developer tools. The rules favour small, well-tested faults ($\le$3 files, $\le$40
+lines, a fail-to-pass test), so real-world FL is harder. Only two model families were tested.
+
+\textbf{Deviations from the proposal.} (a) Models changed as described in Section~\ref{sec:contam}.
+(b) The non-LLM reference is trace+BM25 rather than Ochiai, which would need full-suite coverage
+runs for every bug. (c) Technique B became inspect-then-rank instead of refinement with test-execution
+feedback, which would need a Docker run inside the loop. (d) C2 uses test source rather than runtime
+output for both sets and covers black and scrapy only. All deviations are logged in the artifact.
+
+% ---------------------------------------------------------------------
+\section{Conclusion}
+\tool{} is a small but carefully controlled FL benchmark: 63 recent Python bugs, selected by
+pre-registered rules, verified by execution in pinned environments, and checked for contamination
+in three ways. On it, two open-weight models localize the faulty function in 24--32\% of bugs from the
+failure alone. Retrieving candidate functions and showing their code lifts this to 48--54\% under
+the same call budget, with significant paired gains, while extra calls without code do not help.
+For T3, most remaining errors are retrieval misses, so better candidate retrieval, such as coverage
+spectra, is the next step.
+
+\section*{Data Availability}
+The artifact is archived on Zenodo (DOI \zenodoDOI, first-page footnote). It contains the benchmark (\code{data/benchmark/instances.jsonl}),
+per-instance environment freezes, the screening log, all scripts, every model request and response
+in \code{data/llm\_cache/}, the prediction files and the generated tables. \code{python
+scripts/score.py} and \code{python scripts/analyze.py} regenerate every number in this report
+from the cached responses, without an API key (the latter needs the seven upstream repositories
+cloned, one command in the README); we re-ran both and obtained identical tables; \code{python scripts/verify.py --all} re-verifies every bug with Docker.
+
+\section*{Acknowledgment}
+In line with IEEE policy on AI-generated content, the author discloses the use of Claude
+(Anthropic), an AI assistant, throughout this project. It was used to help with the research
+(literature pointers and study design), to write and debug the mining, reproduction and evaluation
+scripts, to analyze the results, and to draft and refine the text of this report. The author directed
+the work, reviewed the code, results and text, and takes full responsibility for the content of
+this report and the artifact. Claude is separate from the two models evaluated in this study
+(Qwen3.8-27B and gpt-oss-20b); all reported numbers come from the scripts and logged model outputs in
+the artifact.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

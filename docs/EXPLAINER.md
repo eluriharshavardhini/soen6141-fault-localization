@@ -16,8 +16,9 @@ models (LLMs) can do this. We show a model a failing test and the error it print
 Older bug collections such as BugsInPy (2020) or Defects4J are probably inside the data the
 models were trained on. A model might "remember" the answer instead of reasoning about it.
 That is called **contamination** or **data leakage**. So we only use bugs fixed **after
-June 2025**. That is later than the training cut-off of the models we plan to test, so the
-models cannot have seen the fixes.
+June 2025**. That is later than the stated training cut-off of gpt-oss (June 2024) and of the models
+named in the proposal, so those models cannot have seen the fixes. Qwen3.8 is an exception
+(see the caveat in Phase 2).
 
 ## 3. Where the bugs come from
 
@@ -186,20 +187,20 @@ and the test, using a standard search formula called **BM25**.
 
 All three ideas clearly beat the baseline for both models. The right function as the first
 guess went from **32% to 48–54% for Qwen** and from **24% to 40–48% for gpt-oss**. Voting
-without code barely helped (+2–3 points), so **seeing the code** is what makes the
+without code barely helped (+1.6 to +3.2 points), so **seeing the code** is what makes the
 difference, not asking more often.
 
 To make sure a gain is not luck, we used a **McNemar test**. It looks only at bugs where the
 two methods disagree (one right, one wrong) and asks how likely that split would be if the
 methods were equally good. A p-value under 0.05 means "very unlikely to be luck". Because we
-test three techniques, we use the stricter **Holm** correction. T2 and T3 pass for both
+make four comparisons per model (three techniques and the ablation), we use the stricter **Holm** correction. T2 and T3 pass for both
 models. We also give a **95% confidence interval** for the MRR gain (from resampling the bugs
-10,000 times). None of them include zero.
+10,000 times). For all three techniques, none of them include zero.
 
 ## 16. Why the remaining bugs fail
 
-For 18 of the bugs still missed, the right function was never among the 30 suspects, so the
+For 15 to 18 of the bugs still missed (18 with T3), the right function was never among the 30 suspects, so the
 model never saw it. Better searching, not a smarter model, is the next thing to improve.
-black was the hardest project: its tests compare whole formatted files, so the error points
-only to test helper code. Qwen also sometimes "thought" for so long that it hit the answer
+black was the hardest project: its tests compare whole formatted files, so the error mostly points
+to test helper code, never to the function that was fixed. Qwen also sometimes "thought" for so long that it hit the answer
 length limit and gave no answer. Voting hides some of that.

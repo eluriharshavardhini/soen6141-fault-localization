@@ -3,3 +3,10 @@ submods/
 __pycache__/
 *.pyc
 .env
+
+# LaTeX build files
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.out

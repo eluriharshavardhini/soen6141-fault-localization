@@ -75,17 +75,17 @@ Among the techniques themselves, the differences are not significant: T3 vs. T1 
    16 to 24 points for both models. T2 and T3 stay significant after Holm correction, and
    all MRR confidence intervals exclude zero.
 2. **More calls alone do not help.** Voting over the baseline prompt uses the same 3 calls
-   as T3 but adds only 2–3 points, which is not significant. The gain comes from the
+   as T3 but adds only 1.6–3.2 points, which is not significant. The gain comes from the
    retrieved context. Voting adds a smaller, non-significant extra on top of it.
 3. **The models add real value over retrieval.** The retriever's own first guess is right
    for only 15.9% of bugs. With the same candidates, the models reach 40–54%.
-4. **The ceiling is retrieval.** 18 of the 29–38 remaining misses per technique are bugs
-   whose fixed function is not among the 30 candidates. Most remaining errors are
-   retrieval misses, not ranking misses, so better retrieval (for example coverage-based
+4. **The ceiling is retrieval.** 15 to 18 of the 29–38 remaining misses per technique are bugs
+   whose fixed function is not among the 30 candidates. For T3, most remaining errors are
+   retrieval misses rather than ranking misses (18 of 29 for Qwen, 18 of 33 for gpt-oss), so better retrieval (for example coverage-based
    spectrum FL) is the clearest next step.
 5. **Hardest project: black.** At most 2/10 bugs are solved there. For 7 of its 10 bugs,
    the failing test compares formatted output with an expected file, so the stack trace stops
-   in the test helpers and never names any formatter function.
+   in the test helpers or black's top-level parsing code and never reaches the fixed function.
 6. **A cost of reasoning models.** Qwen produced no answer on 16/63 bugs in T1 and 15/63
    in T2, because it spent the 1,500-token limit on hidden reasoning once code was shown.
    Voting cut that to 7/63, which explains part of T3's gain for Qwen. gpt-oss never ran out.

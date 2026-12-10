@@ -6,7 +6,7 @@ Given a failing (bug-revealing) test and its output, rank the files, functions a
 
 > Status: **Phase 3 complete**: three techniques beat the baseline for both model families (function Top-1 up to 54% vs. 32%, p<0.01). See [Phase 2](docs/PHASE2_EVIDENCE.md) and [Phase 3 results](docs/PHASE3_RESULTS.md).
 
-**Start here:** [Proposal](docs/proposal.md) · [Benchmark card](docs/BENCHMARK_CARD.md) · Requirements → evidence: [Phase 1](docs/PHASE1_EVIDENCE.md), [Phase 2](docs/PHASE2_EVIDENCE.md), [Phase 3](docs/PHASE3_RESULTS.md) · [Plain-language explainer](docs/EXPLAINER.md)
+**Start here:** [Final report (PDF)](paper/main.pdf) · [Proposal](docs/proposal.md) · [Benchmark card](docs/BENCHMARK_CARD.md) · Requirements → evidence: [Phase 1](docs/PHASE1_EVIDENCE.md), [Phase 2](docs/PHASE2_EVIDENCE.md), [Phase 3](docs/PHASE3_RESULTS.md) · [Plain-language explainer](docs/EXPLAINER.md)
 
 ## Verify any bug in one command
 
@@ -97,6 +97,15 @@ python scripts/analyze.py                                           # -> results
 }
 ```
 
+## Final report and archived artifact
+
+* Report: [`paper/main.pdf`](paper/main.pdf), IEEE double-column, LaTeX source in [`paper/`](paper/).
+* Archived artifact: Zenodo, DOI `10.5281/zenodo.25028246` (to be filled in after upload). Zenodo metadata
+  is in [`.zenodo.json`](.zenodo.json), citation info in [`CITATION.cff`](CITATION.cff).
+* Regenerate every number in the report without an API key: `python scripts/score.py && python scripts/analyze.py` (`analyze.py` needs the upstream repositories cloned into `repos/`, see "Rebuild the benchmark from scratch").
+
 ## License
 
-Scripts: MIT. The benchmark data references upstream projects (MIT, BSD-3, LGPL-2.1) by commit id. See the benchmark card.
+Scripts: MIT. Benchmark data, results and documentation: CC BY 4.0. Quoted upstream excerpts (pytest
+output, test and function snippets) keep their original licenses (MIT, BSD-3, LGPL-2.1); upstream
+source is referenced by commit id, not redistributed. See [`LICENSE`](LICENSE) and the benchmark card.

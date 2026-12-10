@@ -1,0 +1,16 @@
+{
+  "title": "FL-Fresh: a post-cut-off, execution-verified benchmark for LLM fault localization in Python (SOEN 6141 artifact)",
+  "upload_type": "dataset",
+  "description": "<p>Artifact for the SOEN 6141 (Concordia University, Fall 2026) project report <em>FL-Fresh: A Post-Cut-off, Execution-Verified Benchmark for LLM Fault Localization in Python, and What Actually Beats the Baseline</em>.</p><p>Contents: 63 real Python bugs from 7 projects (black, astroid, sqlglot, tomlkit, scrapy, marshmallow, click) fixed between 2025-06-05 and 2026-10-25, each verified fail-to-pass in a digest-pinned Docker image; the pre-registered screening protocol and full screening log (5,404 commits); per-instance dependency freezes; mining, reproduction, verification, fault-localization, scoring and analysis scripts; every model request and response (Qwen3.8-27B, gpt-oss-20b) cached so all tables regenerate without an API key; predictions, scores, significance tests and the LaTeX source of the report.</p><p>Quick start: <code>python scripts/score.py && python scripts/analyze.py</code> regenerates every number; <code>python scripts/verify.py --all</code> re-verifies every bug (needs Docker).</p>",
+  "creators": [
+    {"name": "Eluri, Harshavardhini", "affiliation": "Concordia University"}
+  ],
+  "keywords": ["fault localization", "large language models", "benchmark", "data contamination", "software debugging", "Python"],
+  "license": "cc-by-4.0",
+  "version": "1.0.1",
+  "language": "eng",
+  "related_identifiers": [
+    {"identifier": "https://github.com/eluriharshavardhini/soen6141-fault-localization", "relation": "isSupplementTo", "scheme": "url"}
+  ],
+  "notes": "Scripts are MIT-licensed; benchmark data and results are CC BY 4.0; quoted upstream excerpts keep their original licenses. See LICENSE."
+}

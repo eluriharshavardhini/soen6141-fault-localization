@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use FL-Fresh, please cite it as below."
+title: "FL-Fresh: a post-cut-off, execution-verified benchmark for LLM fault localization in Python"
+type: dataset
+version: 1.0.1
+date-released: 2026-12-09
+authors:
+  - family-names: Eluri
+    given-names: Harshavardhini
+    affiliation: Concordia University
+repository-code: "https://github.com/eluriharshavardhini/soen6141-fault-localization"
+license: CC-BY-4.0
+keywords: [fault localization, large language models, benchmark, data contamination]
+doi: 10.5281/zenodo.25028246
