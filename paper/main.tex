@@ -49,7 +49,7 @@ the same projects. A baseline that shows two open-weight models (Qwen3.8-27B and
 only the failing test and its output reaches 31.7\% and 23.8\% function-level Top-1. Under a
 fixed budget of at most three calls per bug, three techniques that retrieve candidate functions and
 show their code raise Top-1 to 54.0\% and 47.6\% (paired McNemar, Holm-adjusted $p \le 0.006$).
-An ablation that spends the same three calls without code gains only 2--3 points, so the
+An ablation that spends the same three calls without code gains only 1.6--3.2 points, so the
 improvement comes from context, not from more sampling. Most remaining errors are retrieval
 misses. The full study cost US\$2.20, and every number can be regenerated from cached responses
 without an API key.
@@ -76,7 +76,7 @@ public for years, and their bugs, fixes and discussions are mirrored widely on t
 therefore have seen the answer during training. This \emph{data contamination} inflates scores and
 makes it hard to tell what a technique contributes~\cite{sainz2023trouble,riddell2024contamination}.
 Fresh, time-stamped benchmarks are the standard remedy in code generation~\cite{jain2025livecodebench},
-but FL lacks one with executable validation.
+but we are not aware of one built for FL with execution-validated, function-level oracles.
 
 This project follows the course template ``Build a benchmark, then beat the baseline'' in three
 phases: (1) build a post-cut-off FL benchmark and argue that it is uncontaminated, (2) measure
@@ -110,8 +110,8 @@ choice~\cite{kang2024autofl}. LLMAO trains adapters on a code LLM to rank lines 
 tests~\cite{yang2024llmao}. AgentFL scales LLM FL to project-level context with a multi-agent
 workflow~\cite{qin2024agentfl}, and Agentless shows that a fixed hierarchical localization
 pipeline (file, then class/function, then lines) is competitive with
-agents~\cite{xia2024agentless}. All of these report results on benchmarks that predate the models
-they test.
+agents~\cite{xia2024agentless}. These studies evaluate mainly on benchmarks that were public before the models
+they test were trained.
 
 \textbf{Contamination.} Sainz et al.\ argue that contamination must be measured per
 benchmark~\cite{sainz2023trouble}, and Riddell et al.\ show that overlap between training data and
@@ -153,7 +153,7 @@ changed source lines (M5), and at least one changed line inside a function (M6).
 R1--R6 build a pinned environment (R1), overlay the fix's test files on the buggy tree (R2), require
 at least one test that fails on the buggy tree and passes on the fixed tree (R3) for a genuine
 assertion or error rather than a collection error (R4), with the same outcome on two repeated runs
-(R5), and no pass-to-pass regressions (R6). To keep one project from dominating, at most the 60
+(R5), and drop a bug if more than half of the other tests in the run files fail on the buggy tree, which signals a broken test transplant (R6, as amended). To keep one project from dominating, at most the 60
 oldest candidates per repository were attempted and at most 10 validated bugs per repository were
 kept, sampled with a fixed seed. Table~\ref{tab:funnel} shows the funnel; every screened commit
 and the rule that dropped it is in the artifact.
@@ -203,11 +203,11 @@ time and is not redistributed.
 \section{Models and Contamination Checks}\label{sec:contam}
 
 \subsection{Models and access}
-We use two open-weight families: \textbf{Qwen3.8-27B}, a 27B dense model from the
-Qwen3 line~\cite{qwen2025qwen3}, and \textbf{gpt-oss-20b}, a 21B mixture-of-experts model from
+We use two open-weight families: \textbf{Qwen3.8-27B}, a 27B dense model of the
+Qwen3.8 series~\cite{qwen2026qwen38}, and \textbf{gpt-oss-20b}, a 21B mixture-of-experts model from
 OpenAI~\cite{openai2025gptoss}. The proposal named Llama-3.3-70B and Qwen2.5-Coder-32B, but Llama
 chat models were no longer served by our free provider and the budget was a US\$5 prepaid credit;
-the change was recorded before any result was seen. gpt-oss-20b runs on Groq; Qwen3.8-27B runs on
+the change is documented as a dated amendment to the proposal. gpt-oss-20b runs on Groq; Qwen3.8-27B runs on
 OpenRouter pinned to a single host. An early Qwen run that mixed hosts was discarded and re-run for
 consistency (it is archived; its Top-1 was similar, 34.9\%). Decoding uses temperature 0, low
 reasoning effort with hidden reasoning, a JSON answer, and at most 1{,}500 output tokens. Every
@@ -227,7 +227,7 @@ bugs from the same two projects, so the project is held constant. Because 2018--
 cannot be re-executed faithfully, both sets receive the test's \emph{source code} instead of runtime
 output. Table~\ref{tab:c2c3} (top) shows that both models score higher on the old bugs, by 12 and 19
 points. This is what memorization predicts, but with 20 new bugs neither gap is significant (Fisher
-exact $p=0.42$ and $0.13$), and old and new bugs may differ in difficulty. We read it as
+exact $p=0.42$ and $0.10$), and old and new bugs may differ in difficulty. We read it as
 \emph{consistent with} contamination of the older benchmark, not as proof.
 
 \subsection{C3: fix-recall probe}
@@ -248,7 +248,7 @@ evidence that \tool{} answers are memorized.
 Model & & Old ($n$=62) & New ($n$=20) & Fisher $p$ \\
 \midrule
 Qwen3.8-27B & & 37.1\% & 25.0\% & 0.42 \\
-gpt-oss-20b & & 24.2\% & 5.0\% & 0.13 \\
+gpt-oss-20b & & 24.2\% & 5.0\% & 0.10 \\
 \midrule
 \multicolumn{5}{@{}l}{\emph{C3: rewrite of the buggy function}} \\
 Model & Set & $n$ & Exact fix & Closer to fix \\
@@ -372,7 +372,7 @@ higher Top-5 (50.8\%) than either baseline, which shows how much the baseline lo
 code.
 
 \textbf{Token cost.} Budget equality is a cap, not equal spending: T1 uses about 3--4k tokens per bug
-and T3 about 9--12k. Per correct answer, T1 is the most efficient; T3 buys about 6--8 more points of
+and T3 about 9--12k. Per correct answer, T1 is the most efficient for Qwen, and T1 and T2 are about equal for gpt-oss (about 7.5k tokens each); T3 buys about 6--8 more points of
 Top-1 for three times the tokens.
 
 \subsection{RQ4: Why do the techniques still fail?}
@@ -410,9 +410,10 @@ part of T3's gain for Qwen. gpt-oss never ran out of tokens.
 
 \textbf{Per project.} black is hardest: no configuration solves more than 2 of its 10 bugs. In 7 of
 them, the failing test compares formatted output with an expected file, so the stack trace stops in
-test helpers and never names a formatter function, leaving neither retriever nor model a lead.
-scrapy and click benefit most (Qwen T3: 7/10 and 3/5, up from 5/10 and 0/5), as their tracebacks
-reach the faulty code. Table~\ref{tab:repo} gives the breakdown.
+test helpers or black's top-level parsing code and never reaches the function that was fixed,
+leaving neither retriever nor model a lead. The largest single gain is on scrapy for gpt-oss
+(T3: 8/10, up from 2/10); for Qwen, click and sqlglot gain most (T3: 3/5 and 5/10, up from 0/5
+and 2/10). Table~\ref{tab:repo} gives the breakdown.
 
 \begin{table}[t]
 \caption{Function Top-1 per repository (bugs solved).}\label{tab:repo}

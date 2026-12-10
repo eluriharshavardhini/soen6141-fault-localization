@@ -72,7 +72,7 @@ would not be held constant.
 | Model | Old (BugsInPy, n=62) Top-1 | New (FL-Fresh, n=20) Top-1 | Old MRR | New MRR | Fisher exact p (Top-1) |
 |---|---|---|---|---|---|
 | Qwen3.8-27B | 37.1% | 25.0% | 0.405 | 0.275 | 0.42 |
-| gpt-oss-20b | 24.2% | 5.0% | 0.258 | 0.067 | 0.13 |
+| gpt-oss-20b | 24.2% | 5.0% | 0.258 | 0.067 | 0.10 |
 
 Per project, the gap comes mostly from black (old 26%/9% vs. new 0%/0%). On scrapy, Qwen
 does about equally well (44% old, 50% new), while gpt-oss drops (33% to 10%). gpt-oss had 10
