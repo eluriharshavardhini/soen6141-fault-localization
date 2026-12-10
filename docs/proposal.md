@@ -21,9 +21,9 @@ Selection rules were committed (`protocol/SCREENING_PROTOCOL.md`, commit `e96f5a
 | Commits screened in window (9 repos) | 5,404 |
 | Dropped by static rules M3–M6 (not a fix 3,990; no test 203; non-Python 7; >40 lines 90; >3 files 134; no function oracle 274) | 4,698 |
 | Static candidates | 706 |
-| Not attempted (pre-registered cap: 60 oldest per repo) | 443 |
+| Not attempted (pre-registered cap: 60 oldest per repo) | 444 |
 | Reproduction attempted | 262 |
-| Dropped by R1–R6 (collection/feature-only or hang 13, env 2, no fail-to-pass 16, no runnable test 12) | 43 |
+| Dropped by R1–R6 (collection/feature-only or hang 13, env 1, no fail-to-pass 16, no runnable test 12) | 42 |
 | Validated | 220 |
 | Not sampled (cap 10 per repo, seed 6141) | 157 |
 | **Kept** | **63** |
@@ -44,5 +44,7 @@ The benchmark is already built and validated (63 instances; full reproduction of
 
 **Risks:** sqlglot's validated pool is the largest (49), while click has only 5. The per-repository cap limits dominance, and results will be reported per repository. Oracle multiplicity (up to 7 functions) makes "any-match" lenient, so we will also report results on the 48 single-function instances.
 
+
+*Correction (2026-12-09): the funnel rows "Not attempted" (444) and "Dropped by R1–R6" (42, env 1) were corrected to match `data/screening_summary.md`, which the script generates; the totals 262 attempted, 220 validated and 63 kept were already correct.*
 
 *Phase 2 amendment (2026-11-27): the models actually used are Qwen3.8-27B and gpt-oss-20b (Groq and OpenRouter), because Llama chat models are no longer on Groq and the budget is a $5 prepaid credit. Details and other deviations: `docs/PHASE2_EVIDENCE.md`.*

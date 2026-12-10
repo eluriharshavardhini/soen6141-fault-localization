@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use FL-Fresh, please cite it as below."
 title: "FL-Fresh: a post-cut-off, execution-verified benchmark for LLM fault localization in Python"
 type: dataset
-version: 1.0.0
-date-released: 2026-12-08
+version: 1.0.1
+date-released: 2026-12-09
 authors:
   - family-names: Eluri
     given-names: Harshavardhini

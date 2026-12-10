@@ -7,7 +7,7 @@
   ],
   "keywords": ["fault localization", "large language models", "benchmark", "data contamination", "software debugging", "Python"],
   "license": "cc-by-4.0",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "language": "eng",
   "related_identifiers": [
     {"identifier": "https://github.com/eluriharshavardhini/soen6141-fault-localization", "relation": "isSupplementTo", "scheme": "url"}

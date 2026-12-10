@@ -50,8 +50,8 @@ only the failing test and its output reaches 31.7\% and 23.8\% function-level To
 fixed budget of at most three calls per bug, three techniques that retrieve candidate functions and
 show their code raise Top-1 to 54.0\% and 47.6\% (paired McNemar, Holm-adjusted $p \le 0.006$).
 An ablation that spends the same three calls without code gains only 1.6--3.2 points, so the
-improvement comes from context, not from more sampling. Most remaining errors are retrieval
-misses. The full study cost US\$2.20, and every number can be regenerated from cached responses
+improvement comes from context, not from more sampling. For the best technique, most remaining
+errors are retrieval misses. The full study cost US\$2.20, and every number can be regenerated from cached responses
 without an API key.
 \end{abstract}
 
@@ -486,7 +486,7 @@ pre-registered rules, verified by execution in pinned environments, and checked 
 in three ways. On it, two open-weight models localize the faulty function in 24--32\% of bugs from the
 failure alone. Retrieving candidate functions and showing their code lifts this to 48--54\% under
 the same call budget, with significant paired gains, while extra calls without code do not help.
-The remaining errors are mostly retrieval misses, so better candidate retrieval, such as coverage
+For T3, most remaining errors are retrieval misses, so better candidate retrieval, such as coverage
 spectra, is the next step.
 
 \section*{Data Availability}
